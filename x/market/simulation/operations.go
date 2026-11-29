@@ -48,12 +48,13 @@ func SimulateMsgCreateListing(ak types.AuthKeeper, bk types.BankKeeper, k keeper
 		if err != nil {
 			return simtypes.NoOpMsg(types.ModuleName, typeURL, "no params"), nil, err
 		}
-		priceDenom := ""
+		// Price it in the most held other denom of another account, so buyers
+		// are likely to exist.
+		priceDenom, most := "", math.ZeroInt()
 		other, _ := simtypes.RandomAcc(r, accs)
 		for _, pc := range bk.SpendableCoins(ctx, other.Address) {
-			if pc.Denom != c.Denom && params.PriceDenomAllowed(pc.Denom) {
-				priceDenom = pc.Denom
-				break
+			if pc.Denom != c.Denom && params.PriceDenomAllowed(pc.Denom) && pc.Amount.GT(most) {
+				priceDenom, most = pc.Denom, pc.Amount
 			}
 		}
 		if priceDenom == "" {
@@ -93,16 +94,26 @@ func SimulateMsgBuy(ak types.AuthKeeper, bk types.BankKeeper, k keeper.Keeper, t
 		if !ok {
 			return simtypes.NoOpMsg(types.ModuleName, typeURL, "no listing"), nil, nil
 		}
-		buyer, _ := simtypes.RandomAcc(r, accs)
-		if buyer.Address.String() == l.Seller {
-			return simtypes.NoOpMsg(types.ModuleName, typeURL, "own listing"), nil, nil
+		// The first account, from a random start, that can afford one unit
+		// with half of its balance (the other half pays the fees).
+		var (
+			buyer    simtypes.Account
+			quantity math.Int
+		)
+		start := r.Intn(len(accs))
+		for i := range accs {
+			a := accs[(start+i)%len(accs)]
+			if a.Address.String() == l.Seller {
+				continue
+			}
+			budget := bk.SpendableCoins(ctx, a.Address).AmountOf(l.PricePerUnit.Denom).QuoRaw(2)
+			if q := math.MinInt(budget.Quo(l.PricePerUnit.Amount), l.Item.Amount); q.IsPositive() {
+				buyer, quantity = a, q
+				break
+			}
 		}
-		// Keep half of the balance for fees.
-		budget := bk.SpendableCoins(ctx, buyer.Address).AmountOf(l.PricePerUnit.Denom).QuoRaw(2)
-		affordable := budget.Quo(l.PricePerUnit.Amount)
-		quantity := math.MinInt(affordable, l.Item.Amount)
-		if !quantity.IsPositive() {
-			return simtypes.NoOpMsg(types.ModuleName, typeURL, "cannot afford"), nil, nil
+		if quantity.IsNil() {
+			return simtypes.NoOpMsg(types.ModuleName, typeURL, "nobody can afford it"), nil, nil
 		}
 		quantity = math.MinInt(quantity, math.NewInt(1_000_000))
 		quantity = math.NewInt(1).Add(math.NewInt(r.Int63n(quantity.Int64())))
