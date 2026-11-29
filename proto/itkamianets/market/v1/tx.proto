@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package itkamianets.market.v1;
+
+import "amino/amino.proto";
+import "cosmos/base/v1beta1/coin.proto";
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "itkamianets/market/v1/market.proto";
+
+option go_package = "github.com/IT-Kamianets/blockchain-market/x/market/types";
+
+// Msg is the transaction service of the market module.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  // UpdateParams changes the parameters. Authority only.
+  rpc UpdateParams(MsgUpdateParams) returns (MsgUpdateParamsResponse);
+  // CreateListing moves items into escrow and offers them for a price.
+  rpc CreateListing(MsgCreateListing) returns (MsgCreateListingResponse);
+  // CancelListing closes the seller's listing and returns the items.
+  rpc CancelListing(MsgCancelListing) returns (MsgCancelListingResponse);
+  // Buy pays for some or all items of a listing and receives them.
+  rpc Buy(MsgBuy) returns (MsgBuyResponse);
+}
+
+// MsgUpdateParams changes the parameters.
+message MsgUpdateParams {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "itkamianets/x/market/MsgUpdateParams";
+
+  // authority is the module authority.
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // params replaces all parameters.
+  Params params = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgUpdateParamsResponse is the response to MsgUpdateParams.
+message MsgUpdateParamsResponse {}
+
+// MsgCreateListing offers items for sale.
+message MsgCreateListing {
+  option (cosmos.msg.v1.signer) = "seller";
+  option (amino.name) = "itkamianets/x/market/MsgCreateListing";
+
+  // seller owns the items and receives the payments.
+  string seller = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // item moves from the seller to the module account now.
+  cosmos.base.v1beta1.Coin item = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // price_per_unit is the price of one base unit of the item, in an allowed
+  // price denom other than the item denom.
+  cosmos.base.v1beta1.Coin price_per_unit = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgCreateListingResponse is the response to MsgCreateListing.
+message MsgCreateListingResponse {
+  // id is the new listing.
+  uint64 id = 1;
+}
+
+// MsgCancelListing closes a listing.
+message MsgCancelListing {
+  option (cosmos.msg.v1.signer) = "seller";
+  option (amino.name) = "itkamianets/x/market/MsgCancelListing";
+
+  // seller is the listing's seller.
+  string seller = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // listing_id is the listing.
+  uint64 listing_id = 2;
+}
+
+// MsgCancelListingResponse is the response to MsgCancelListing.
+message MsgCancelListingResponse {
+  // returned is what went back to the seller.
+  cosmos.base.v1beta1.Coin returned = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgBuy buys items of a listing.
+message MsgBuy {
+  option (cosmos.msg.v1.signer) = "buyer";
+  option (amino.name) = "itkamianets/x/market/MsgBuy";
+
+  // buyer pays and receives the items.
+  string buyer = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // listing_id is the listing.
+  uint64 listing_id = 2;
+  // quantity is how many base units of the item to buy, at most what is
+  // listed.
+  string quantity = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// MsgBuyResponse is the response to MsgBuy.
+message MsgBuyResponse {
+  // paid is the whole price the buyer paid.
+  cosmos.base.v1beta1.Coin paid = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // fee is the part of the price that went to the fee recipient.
+  cosmos.base.v1beta1.Coin fee = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}

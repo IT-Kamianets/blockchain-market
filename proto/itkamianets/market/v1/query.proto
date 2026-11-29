@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package itkamianets.market.v1;
+
+import "amino/amino.proto";
+import "cosmos/base/query/v1beta1/pagination.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+import "itkamianets/market/v1/market.proto";
+
+option go_package = "github.com/IT-Kamianets/blockchain-market/x/market/types";
+
+// Query is the query service of the market module.
+service Query {
+  // Params returns the parameters.
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/itkamianets/market/v1/params";
+  }
+  // Listing returns one open listing.
+  rpc Listing(QueryListingRequest) returns (QueryListingResponse) {
+    option (google.api.http).get = "/itkamianets/market/v1/listings/{id}";
+  }
+  // Listings returns the open listings, optionally of one seller or denom.
+  rpc Listings(QueryListingsRequest) returns (QueryListingsResponse) {
+    option (google.api.http).get = "/itkamianets/market/v1/listings";
+  }
+}
+
+// QueryParamsRequest is the request of Query/Params.
+message QueryParamsRequest {}
+
+// QueryParamsResponse is the response of Query/Params.
+message QueryParamsResponse {
+  // params are the parameters.
+  Params params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// QueryListingRequest is the request of Query/Listing.
+message QueryListingRequest {
+  // id is the listing.
+  uint64 id = 1;
+}
+
+// QueryListingResponse is the response of Query/Listing.
+message QueryListingResponse {
+  // listing is the listing.
+  Listing listing = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// QueryListingsRequest is the request of Query/Listings.
+message QueryListingsRequest {
+  // seller limits the result to the listings of one address. Empty means
+  // every seller.
+  string seller = 1;
+  // denom limits the result to the listings of one item denom. Empty means
+  // every denom.
+  string denom = 2;
+  // pagination limits the result.
+  cosmos.base.query.v1beta1.PageRequest pagination = 3;
+}
+
+// QueryListingsResponse is the response of Query/Listings.
+message QueryListingsResponse {
+  // listings are the open listings in id order.
+  repeated Listing listings = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // pagination continues the result.
+  cosmos.base.query.v1beta1.PageResponse pagination = 2;
+}

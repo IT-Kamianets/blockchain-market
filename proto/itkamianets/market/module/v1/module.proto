@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package itkamianets.market.module.v1;
+
+import "cosmos/app/v1alpha1/module.proto";
+
+option go_package = "github.com/IT-Kamianets/blockchain-market/x/market/types";
+
+// Module is the app config of the market module.
+message Module {
+  option (cosmos.app.v1alpha1.module) = {go_import: "github.com/IT-Kamianets/blockchain-market/x/market/module"};
+
+  // authority may change the parameters. It defaults to the governance module.
+  string authority = 1;
+}
